@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f16">
+<title>Eğim ve Piksel Ölçer</title>
+<style>
+:root{--bg:#0b0f16;--card:#151b26;--card2:#1c2433;--ln:#2a3447;--tx:#eef2f8;--mut:#8f9bb0;--ac:#3ea6ff;--ok:#35d49a;--bad:#ff5d5d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(88px + env(safe-area-inset-bottom,0px));max-width:720px;margin-inline:auto}
+h1{font-size:18px;margin:4px 2px 10px}
+h2{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1;min-width:0}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+input,select{width:100%;font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--ln);border-radius:12px;padding:12px}
+button{font:inherit;font-weight:600;color:var(--tx);background:var(--card2);border:1px solid var(--ln);border-radius:12px;padding:13px 12px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.p{background:var(--ac);color:#04111f;border:0}
+button.ok{background:var(--ok);color:#04150e;border:0}
+button.bad{color:var(--bad)}
+button.big{padding:17px;font-size:17px}
+.cam{position:relative;margin:0 auto;overflow:hidden;background:#000;border-radius:14px;width:min(100%,calc(60vh * var(--ar,.5625)));aspect-ratio:9/16}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+#ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);text-align:center;padding:20px;font-size:14px}
+#ang{position:absolute;left:10px;top:6px;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #000,0 0 3px #000}
+#zb{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.55);border-radius:10px;padding:4px 9px;font-weight:700;font-size:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px}
+.chip{flex:0 0 auto;padding:9px 14px;border-radius:999px;font-size:14px}
+.chip.on{background:var(--ac);color:#04111f;border:0}
+input[type=range]{padding:0;accent-color:var(--ac)}
+.lvl{position:relative;height:16px;background:var(--card2);border:1px solid var(--ln);border-radius:99px;margin-top:6px}
+.lvl i{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;background:var(--ac);border-radius:50%}
+.lvl b{position:absolute;left:50%;top:2px;bottom:2px;width:1px;background:var(--mut)}
+.k{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.val{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.sm{font-size:12px;color:var(--mut)}
+.rec{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--ln);border-radius:14px;padding:10px;margin-bottom:8px}
+.rec canvas{width:84px;height:84px;border-radius:8px;background:#000;flex:0 0 auto;object-fit:contain}
+.rec .t{flex:1;min-width:0;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+.rec .b{display:flex;flex-direction:column;gap:6px}.rec .b button{padding:8px 12px;font-size:13px}
+.out{font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums}
+.big2{font-size:30px;font-weight:800;color:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:rgba(11,15,22,.94);backdrop-filter:blur(8px);border-top:1px solid var(--ln);max-width:720px;margin:auto;z-index:5}
+nav button{flex:1;background:transparent;border:0;color:var(--mut);padding:9px 4px;font-size:12px}
+nav button.on{color:var(--ac)}
+nav button span{display:block;font-size:20px}
+#mod{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px))}
+#mod.on{display:flex}
+#mc{flex:1;min-height:0;width:100%;background:#000;border-radius:12px;touch-action:none}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:30;display:none;max-width:90%;text-align:center}
+#mod .row button{padding:13px 4px;font-size:14px}
+#fl.on{background:#ffd23d;color:#1a1400;border:0}
+#report{display:none}
+@media print{
+  body>*:not(#report){display:none!important}
+  body{background:#fff;color:#000;padding:0;max-width:none}
+  #report{display:block;font-family:system-ui,sans-serif;font-size:11pt;color:#000}
+  #report h1{font-size:18pt;margin:0 0 4pt}#report h2{font-size:13pt;margin:14pt 0 4pt;color:#000;text-transform:none}
+  #report table{border-collapse:collapse;width:100%;font-size:10pt}
+  #report td,#report th{border:1px solid #999;padding:3pt 5pt;text-align:left}
+  .shot{break-inside:avoid;margin:8pt 0;display:flex;gap:8pt;align-items:flex-start}
+  .shot img{max-width:54%;border:1px solid #999}.shot img.c{max-width:30%}.shot div{flex:1;font-size:10pt}
+  @page{margin:12mm}
+}
+</style></head><body>
+<h1>📐 Eğim ve Piksel Ölçer</h1>
+
+<section class="view on" id="v0">
+  <div class="card">
+    <div class="row" style="margin-top:0"><div><label>Çözünürlük (kayıtla aynı)</label><select id="rs"><option value="4k">4K</option><option value="1080">Full HD</option><option value="720">HD</option></select></div>
+    <button class="p" id="go" style="align-self:flex-end">Kamerayı başlat</button></div>
+    <div class="row"><div><label>Kamera (lens seçimi)</label><select id="cm"><option value="">Otomatik (arka)</option></select></div></div>
+    <div id="lzw" style="display:none;margin-top:10px"><div class="sm" id="lzl">Lens zoom (donanım)</div><div class="chips" id="lz"></div></div>
+    <div class="sm" id="st" style="margin-top:8px">Telefonu tripoda sabitle, dik (portre) tut.</div>
+  </div>
+  <div class="cam" id="cam"><canvas id="lv"></canvas><div id="ph">Kamera kapalı</div><div id="ang">0.00°</div><div id="zb">1×</div></div>
+  <div class="chips" id="chips"></div>
+  <div class="row" style="align-items:center"><div style="flex:3"><input id="zr" type="range" min="1" max="40" step="0.1" value="1"></div><button id="fl" style="flex:1.2;padding:10px 6px">🔦 Flaş</button></div>
+  <div class="card" style="margin-top:12px">
+    <div class="k"><div><div class="sm">Yükselti (kameranın baktığı açı)</div></div><button id="zero" style="padding:8px 12px;font-size:13px">Ufku sıfırla</button></div>
+    <div class="k" style="margin-top:6px"><div class="sm">Yan eğim (sağ kenar aşağı +)</div><div class="val" id="rl" style="font-size:20px">0.0°</div></div>
+    <div class="lvl"><b></b><i id="bb"></i></div>
+    <div class="k" style="margin-top:8px"><div class="sm">Kararlılık (son 0,5 sn)</div><div id="sb" class="sm">-</div></div>
+  </div>
+  <div class="row" style="align-items:center"><div style="flex:1"><select id="tm"><option value="0">Anında</option><option value="3" selected>3 sn</option><option value="5">5 sn</option></select></div><button class="ok big" id="rec" style="flex:3">● Açıyı ve kareyi kaydet</button></div>
+  <div class="sm" style="margin:8px 2px">Hedef çizgiye denk gelince bas. Gecikme, dokunma titreşimi bitsin diye. Kayıt anında son 1 saniyenin ortalama açısı alınır.</div>
+</section>
+
+<section class="view" id="v1">
+  <div class="card"><h2>Kayıtlar</h2><div id="list"><div class="sm">Henüz kayıt yok. Ölç sekmesinden kaydet.</div></div></div>
+  <div class="card"><h2>Kalibrasyon (piksel/derece)</h2>
+    <div class="row" style="margin-top:0"><div><label>Kayıt A</label><select id="ca"></select></div><div><label>Kayıt B</label><select id="cb"></select></div></div>
+    <div class="row"><div><label>Ölçüm ekseni</label><select id="ax"><option value="y">Dikey (y)</option><option value="x">Yatay (x)</option></select></div><button class="p" id="cc" style="align-self:flex-end">Hesapla</button></div>
+    <div class="out" id="co" style="margin-top:10px"></div>
+    <div class="sm" style="margin-top:6px">Kıyas için tahmin (S25, 4K): 0.6× ≈ 22–30 px/° · ana kamera ≈ 40–48 px/° · 3× ≈ 110–120 px/°. Gerçek değer senin kalibrasyonundan çıkar.</div>
+  </div>
+  <button class="p big" id="pdf" style="width:100%">📄 PDF raporu oluştur</button>
+  <div class="sm" style="margin:8px 2px">Açılan yazdırma ekranında "PDF olarak kaydet" seç.</div>
+</section>
+
+<section class="view" id="v2">
+  <div class="card"><h2>Kayıttan doldur</h2><div class="row" style="margin-top:0"><div><select id="hf"></select></div><button class="p" id="hfb">Doldur</button></div><div class="sm" style="margin-top:6px">Seçilen kaydın açısını, piksel koordinatını ve görüntü boyutunu aşağıya yazar.</div></div>
+  <div class="card"><h2>Hedefin açısını hesapla</h2>
+    <div class="row" style="margin-top:0"><div><label>Kameranın o andaki açısı (°)</label><input id="h_a" type="number" inputmode="decimal" step="any"></div>
+    <div><label>Hedefin piksel koordinatı</label><input id="h_p" type="number" inputmode="decimal" step="any"></div></div>
+    <div class="row"><div><label>Görüntü boyutu, o eksende (px)</label><input id="h_m" type="number" inputmode="decimal" step="any"></div>
+    <div><label>Piksel / derece</label><input id="h_k" type="number" inputmode="decimal" step="any"></div></div>
+    <div class="row"><div><label>Artan açı yönü</label><select id="h_d"><option value="1">Yukarı = küçük piksel değeri</option><option value="-1">Yukarı = büyük piksel değeri</option></select></div></div>
+  </div>
+  <div class="card"><h2>Yükseklik (isteğe bağlı)</h2>
+    <div class="row" style="margin-top:0"><div><label>Rampaya yatay mesafe (m)</label><input id="h_dm" type="number" inputmode="decimal" step="any" value="150"></div>
+    <div><label>Kamera yüksekliği (m)</label><input id="h_e" type="number" inputmode="decimal" step="any" value="1.5"></div></div>
+  </div>
+  <div class="card"><h2>Sonuç</h2><div class="out" id="ho">Değerleri gir.</div></div>
+</section>
+
+<nav><button class="on" data-t="0"><span>🎯</span>Ölç</button><button data-t="1"><span>🗂️</span>Kayıtlar</button><button data-t="2"><span>🧮</span>Hesapla</button></nav>
+
+<div id="mod"><canvas id="mc"></canvas>
+  <div class="sm" id="mi" style="margin:8px 2px;font-variant-numeric:tabular-nums"></div>
+  <div class="row" style="margin-top:0"><div><label>Kayıt açısı (°), gerekirse elle düzelt</label><input id="ma" type="number" step="any" inputmode="decimal"></div></div>
+  <div class="row" style="margin-top:0"><button id="mz-">Zoom −</button><button id="mz+">Zoom +</button><button id="mf">Sığdır</button><button id="mcn">Merkeze al</button><button class="p" id="mx">Tamam</button></div>
+</div>
+<div id="toast"></div>
+<div id="report"></div>
+<video id="v" autoplay playsinline muted style="display:none"></video>
+
+<script>
+var $=function(i){return document.getElementById(i)},D2R=Math.PI/180,R2D=180/Math.PI;
+var v=$('v'),lv=$('lv'),lx=lv.getContext('2d'),DPR=window.devicePixelRatio||1;
+var raw=0,roll=0,off=0,z=1,stream=null,samples=[],recs=[],cal=null,dirty=false;
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){e.style.display='none'},2600)}
+window.onerror=function(m){toast('Hata: '+m)};
+/* sekmeler */
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
+  for(var i=0;i<3;i++)$('v'+i).classList.toggle('on',String(i)===b.dataset.t);
+}});
+/* sensör */
+function onO(e){
+  if(e.beta==null||e.gamma==null)return;
+  var b=e.beta*D2R,g=e.gamma*D2R,cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  raw=Math.asin(clamp(-cb*cg,-1,1))*R2D;
+  roll=Math.atan2(cb*sg,sb)*R2D;
+  var t=performance.now();samples.push([t,raw,roll]);
+  while(samples.length&&t-samples[0][0]>1500)samples.shift();
+}
+function sensors(){
+  window.addEventListener('deviceorientation',onO);
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    try{DeviceOrientationEvent.requestPermission().catch(function(){})}catch(e){}
+  }
+}
+/* kamera */
+function openCam(list,i){
+  if(i>=list.length)return Promise.reject(new Error('Kamera açılamadı'));
+  return navigator.mediaDevices.getUserMedia({video:list[i],audio:false}).catch(function(err){
+    if(err.name==='NotAllowedError'||err.name==='SecurityError')throw err;
+    return openCam(list,i+1);
+  });
+}
+var camId='';
+function lensInfo(){
+  var t=stream&&stream.getVideoTracks()[0];if(!t)return '';
+  var st=t.getSettings?t.getSettings():{};
+  return (t.label||'kamera')+(st.zoom?' · lens zoom '+(Math.round(st.zoom*100)/100)+'×':'');
+}
+function listCams(){
+  if(!navigator.mediaDevices.enumerateDevices)return;
+  navigator.mediaDevices.enumerateDevices().then(function(d){
+    var cams=d.filter(function(x){return x.kind==='videoinput'});
+    var back=cams.filter(function(x){return /back|arka|environment/i.test(x.label)});
+    if(back.length)cams=back;
+    var sl=$('cm');sl.innerHTML='<option value="">Otomatik (arka)</option>';
+    cams.forEach(function(c,i){var o=document.createElement('option');o.value=c.deviceId;o.textContent='Kamera '+(i+1)+' · '+(c.label||'adsız');sl.appendChild(o)});
+    sl.value=camId;
+  });
+}
+$('cm').onchange=function(){camId=this.value;startCam();toast('Kamera değişti. Kalibrasyonu yeni kamerayla yeniden yap.')};
+function lensUI(){
+  var t=stream&&stream.getVideoTracks()[0],box=$('lzw'),c=$('lz');
+  c.innerHTML='';box.style.display='none';
+  if(!t||!t.getCapabilities)return;
+  var cap=t.getCapabilities();
+  if(!cap.zoom||cap.zoom.max===undefined||cap.zoom.min===undefined)return;
+  var cur=(t.getSettings()||{}).zoom,list=[Math.round(cap.zoom.min*100)/100];
+  [0.5,0.6,1,2,3,5,10].forEach(function(n){if(n>=cap.zoom.min-1e-6&&n<=cap.zoom.max+1e-6&&list.indexOf(n)<0)list.push(n)});
+  list.sort(function(x,y){return x-y});
+  $('lzl').textContent='Lens zoom (donanım): şu an '+(cur?Math.round(cur*100)/100:'?')+'× (aralık '+Math.round(cap.zoom.min*100)/100+'–'+Math.round(cap.zoom.max*100)/100+'×)';
+  list.forEach(function(n){
+    var b=document.createElement('button');b.className='chip'+(cur&&Math.abs(cur-n)<0.05?' on':'');b.textContent=n+'×';
+    b.onclick=function(){
+      t.applyConstraints({advanced:[{zoom:n}]}).then(function(){lensUI();$('st').textContent='Lens zoom '+n+'×. Kalibrasyonu bu ayarla yap.'}).catch(function(e){toast('Lens zoom ayarlanamadı: '+e.name)});
+    };
+    c.appendChild(b);
+  });
+  box.style.display='block';
+}
+function startCam(){
+  sensors();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').textContent='Kamera kullanılamıyor (HTTPS gerekli).';return}
+  if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+  var q=$('rs').value,w=q==='4k'?3840:q==='1080'?1920:1280,h=q==='4k'?2160:q==='1080'?1080:720;
+  var list=[];
+  if(camId)list.push({deviceId:{exact:camId},width:{ideal:w},height:{ideal:h}});
+  list.push({facingMode:'environment',width:{ideal:w},height:{ideal:h}},{facingMode:'environment'},true);
+  $('st').textContent='Kamera açılıyor...';
+  openCam(list,0).then(function(s){
+    stream=s;v.srcObject=s;v.play().catch(function(){});torchOn=false;$('fl').classList.remove('on');$('fl').textContent='🔦 Flaş';
+    lensUI();listCams();
+  }).catch(function(err){$('st').textContent='Kamera hatası: '+err.name+'. Kilit simgesi > İzinler > Kamera: İzin ver.'});
+}
+$('go').onclick=startCam;
+v.onloadedmetadata=function(){
+  $('cam').style.setProperty('--ar',v.videoWidth/v.videoHeight);
+  $('cam').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
+  $('ph').style.display='none';
+  fitLive();
+  $('st').textContent='Kamera: '+v.videoWidth+'×'+v.videoHeight+' piksel · '+lensInfo();
+};
+function fitLive(){var r=lv.getBoundingClientRect();lv.width=Math.round(r.width*DPR);lv.height=Math.round(r.height*DPR)}
+window.addEventListener('resize',function(){fitLive()});
+/* zoom */
+[1,2,4,8,16,32].forEach(function(n){
+  var b=document.createElement('button');b.className='chip';b.textContent=n+'×';b.onclick=function(){setZ(n)};$('chips').appendChild(b);
+});
+function setZ(n){z=clamp(n,1,40);$('zr').value=z;$('zb').textContent=(Math.round(z*10)/10)+'×';
+  Array.prototype.forEach.call($('chips').children,function(c){c.classList.toggle('on',parseFloat(c.textContent)===z)})}
+$('zr').oninput=function(){setZ(parseFloat(this.value))};setZ(1);
+var torchOn=false;
+$('fl').onclick=function(){
+  var t=stream&&stream.getVideoTracks()[0];
+  if(!t){toast('Önce kamerayı başlat');return}
+  var cap=t.getCapabilities?t.getCapabilities():{};
+  if(!cap.torch){toast('Bu tarayıcı/kamera flaşı açmayı desteklemiyor');return}
+  var want=!torchOn;
+  t.applyConstraints({advanced:[{torch:want}]}).then(function(){
+    torchOn=want;$('fl').classList.toggle('on',want);$('fl').textContent=want?'🔦 Flaş açık':'🔦 Flaş';
+  }).catch(function(e){toast('Flaş açılamadı: '+e.name)});
+};
+$('zero').onclick=function(){off=raw;toast('Bu açı 0° olarak ayarlandı')};
+function drawLive(){
+  var W=v.videoWidth,H=v.videoHeight;
+  if(W&&lv.width){
+    var cw=lv.width,ch=lv.height,sw=W/z,sh=H/z,l=(W-sw)/2,t=(H-sh)/2;
+    lx.imageSmoothingEnabled=z<2.5;
+    lx.drawImage(v,l,t,sw,sh,0,0,cw,ch);
+    var ps=cw/sw;
+    if(ps>=7){
+      lx.strokeStyle='rgba(255,255,255,.2)';lx.lineWidth=1;lx.beginPath();
+      for(var u=Math.ceil(l);u<=l+sw;u++){var X=(u-l)*ps;lx.moveTo(X,0);lx.lineTo(X,ch)}
+      for(var w=Math.ceil(t);w<=t+sh;w++){var Y=(w-t)*ps;lx.moveTo(0,Y);lx.lineTo(cw,Y)}
+      lx.stroke();
+    }
+    lx.strokeStyle='#ff3b3b';lx.lineWidth=Math.max(1,DPR*.75);lx.beginPath();
+    lx.moveTo(0,ch/2);lx.lineTo(cw,ch/2);lx.moveTo(cw/2,0);lx.lineTo(cw/2,ch);lx.stroke();
+  }
+  $('ang').textContent=(raw-off).toFixed(2)+'°';
+  $('rl').textContent=roll.toFixed(1)+'°';
+  $('bb').style.left=(50+clamp(roll,-10,10)*4.5)+'%';
+  var st=winStats(500);
+  if(st){$('sb').textContent=(st.sd<0.03?'sabit':'hareket var')+' (±'+st.sd.toFixed(3)+'°)';$('sb').style.color=st.sd<0.03?'var(--ok)':'var(--bad)'}
+  requestAnimationFrame(drawLive);
+}
+drawLive();
+/* kayıt */
+function winStats(ms){
+  var now=performance.now(),a=samples.filter(function(s){return now-s[0]<ms});
+  if(!a.length)return null;
+  var m=0,r=0,lo=1e9,hi=-1e9;
+  a.forEach(function(s){m+=s[1];r+=s[2];if(s[1]<lo)lo=s[1];if(s[1]>hi)hi=s[1]});
+  m/=a.length;r/=a.length;
+  var sd=0;a.forEach(function(s){sd+=(s[1]-m)*(s[1]-m)});sd=Math.sqrt(sd/a.length);
+  return {m:m,r:r,sd:sd,n:a.length,ptp:hi-lo};
+}
+var counting=false;
+$('rec').onclick=function(){
+  if(counting)return;
+  if(!v.videoWidth){toast('Önce kamerayı başlat');return}
+  if(recs.length>=8){toast('En fazla 8 kayıt. Birini sil.');return}
+  var sec=parseInt($('tm').value)||0;
+  if(!sec){doRecord();return}
+  counting=true;var btn=$('rec'),orig=btn.textContent,left=sec;
+  btn.textContent='Kayıt '+left+' sn sonra, telefona dokunma';
+  var iv=setInterval(function(){
+    left--;
+    if(left>0){btn.textContent='Kayıt '+left+' sn sonra, telefona dokunma';return}
+    clearInterval(iv);btn.textContent=orig;counting=false;doRecord();
+  },1000);
+};
+function doRecord(){
+  var s=winStats(1000);
+  if(!s||s.n<8){toast('Sensör verisi yetersiz. Sayfayı yenile ve tekrar dene.');return}
+  var W=v.videoWidth,H=v.videoHeight,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  cv.getContext('2d').drawImage(v,0,0);
+  var bad=s.sd>0.05||s.ptp>0.25;
+  recs.push({lens:lensInfo(),cv:cv,ang:s.m-off,sd:s.sd,n:s.n,ptp:s.ptp,roll:s.r,mx:W/2,my:H/2,aligned:true,zoom:z,t:new Date(),bad:bad});
+  renderRecs();
+  toast(bad?'Uyarı: kayıt sırasında telefon oynadı (±'+s.sd.toFixed(3)+'°). Tekrar kaydet.':'Kayıt '+recs.length+': '+(s.m-off).toFixed(3)+'° (±'+s.sd.toFixed(3)+')');
+}
+function drawThumb(c,r){
+  var s=84*DPR;c.width=s;c.height=s;var x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,s,s);
+  var k=Math.min(s/r.cv.width,s/r.cv.height),w=r.cv.width*k,h=r.cv.height*k,ox=(s-w)/2,oy=(s-h)/2;
+  x.drawImage(r.cv,ox,oy,w,h);
+  x.strokeStyle='#ff4d4d';x.lineWidth=1.5;x.beginPath();
+  var px=ox+r.mx*k,py=oy+r.my*k;x.moveTo(px-8,py);x.lineTo(px+8,py);x.moveTo(px,py-8);x.lineTo(px,py+8);x.stroke();
+}
+function renderRecs(){
+  var L=$('list');L.innerHTML='';
+  if(!recs.length)L.innerHTML='<div class="sm">Henüz kayıt yok. Ölç sekmesinden kaydet.</div>';
+  recs.forEach(function(r,i){
+    var d=document.createElement('div');d.className='rec';
+    var c=document.createElement('canvas');drawThumb(c,r);d.appendChild(c);
+    var t=document.createElement('div');t.className='t';
+    t.innerHTML='<b>Kayıt '+(i+1)+'</b> · '+r.ang.toFixed(3)+'° <span class="sm">±'+r.sd.toFixed(3)+'</span>'+(r.bad?' <span style="color:var(--bad)">⚠ oynadı</span>':'')+'<br>x='+r.mx.toFixed(1)+' y='+r.my.toFixed(1)+(r.aligned?' <span class="sm">(çizgide)</span>':' <span class="sm">(elle)</span>')+'<br><span class="sm">'+r.cv.width+'×'+r.cv.height+' · '+(r.lens||'')+' · zoom '+(Math.round(r.zoom*10)/10)+'×</span>';
+    d.appendChild(t);
+    var b=document.createElement('div');b.className='b';
+    var e=document.createElement('button');e.textContent='İncele';e.onclick=function(){openMod(i)};
+    var x=document.createElement('button');x.textContent='Sil';x.className='bad';x.onclick=function(){recs.splice(i,1);renderRecs()};
+    b.appendChild(e);b.appendChild(x);d.appendChild(b);L.appendChild(d);
+  });
+  ['ca','cb'].forEach(function(id,k){
+    var s=$(id),old=s.value;s.innerHTML='';
+    recs.forEach(function(r,i){var o=document.createElement('option');o.value=i;o.textContent='Kayıt '+(i+1)+' ('+r.ang.toFixed(2)+'°)';s.appendChild(o)});
+    s.value=(old!==''&&old<recs.length)?old:String(Math.min(k,recs.length-1));
+  });
+  if(recs.length>1&&$('ca').value===$('cb').value)$('cb').value=$('ca').value==='0'?'1':'0';
+  var hf=$('hf'),ov=hf.value;hf.innerHTML='';
+  recs.forEach(function(r,i){var o=document.createElement('option');o.value=i;o.textContent='Kayıt '+(i+1)+' ('+r.ang.toFixed(2)+'°)';hf.appendChild(o)});
+  if(ov!==''&&ov<recs.length)hf.value=ov;
+}
+/* kalibrasyon */
+function calibrate(){
+  if(recs.length<2){$('co').textContent='En az 2 kayıt gerekli.';return}
+  var a=recs[$('ca').value],b=recs[$('cb').value],ax=$('ax').value;
+  if(a===b){$('co').textContent='A ve B farklı kayıtlar olmalı.';return}
+  if(a.lens!==b.lens||a.cv.width!==b.cv.width||a.cv.height!==b.cv.height){$('co').textContent='A ve B farklı kamera, lens zoom veya çözünürlükle çekilmiş. Aynı ayarla yeniden kaydet.';return}
+  var dp=Math.abs((ax==='y'?a.my:a.mx)-(ax==='y'?b.my:b.mx)),da=Math.abs(a.ang-b.ang);
+  if(da<0.3){$('co').textContent='Açı farkı çok küçük ('+da.toFixed(3)+'°). Telefonu daha çok eğ.';return}
+  var k=dp/da;cal={ppd:k,dp:dp,da:da,ax:ax,dim:ax==='y'?a.cv.height:a.cv.width,a:a,b:b};
+  $('co').innerHTML='Piksel farkı: <b>'+dp.toFixed(1)+' px</b><br>Açı farkı: <b>'+da.toFixed(3)+'°</b><br>Derece başına piksel: <b>'+k.toFixed(2)+' px/°</b><br>Piksel başına derece: <b>'+(1/k).toFixed(5)+' °/px</b>';
+  if(!dirty){$('h_k').value=k.toFixed(3);$('h_m').value=cal.dim}
+  hesapla();
+}
+$('cc').onclick=calibrate;
+/* inceleme penceresi */
+var mi=-1,mc=$('mc'),mx=mc.getContext('2d'),M={vx:0,vy:0,z:1};
+function mfit(){var r=recs[mi];if(!r)return;var b=mc.getBoundingClientRect();mc.width=Math.round(b.width*DPR);mc.height=Math.round(b.height*DPR);
+  M.z=Math.min(mc.width/r.cv.width,mc.height/r.cv.height);M.vx=r.cv.width/2;M.vy=r.cv.height/2}
+function openMod(i){mi=i;$('ma').value=recs[i].ang.toFixed(3);$('mod').classList.add('on');mfit()}
+$('ma').oninput=function(){var r=recs[mi],x=parseFloat(this.value);if(r&&!isNaN(x)){r.ang=x;r.manual=true}};
+$('mx').onclick=function(){$('mod').classList.remove('on');mi=-1;renderRecs()};
+$('mz+').onclick=function(){M.z*=1.6};$('mz-').onclick=function(){M.z/=1.6};$('mf').onclick=mfit;
+$('mcn').onclick=function(){var r=recs[mi];if(r){r.mx=r.cv.width/2;r.my=r.cv.height/2;r.aligned=true}};
+var P={},pinch=0,moved=0;
+function pd(){var k=Object.keys(P),a=P[k[0]],b=P[k[1]];return Math.hypot(a[0]-b[0],a[1]-b[1])}
+mc.onpointerdown=function(e){mc.setPointerCapture(e.pointerId);P[e.pointerId]=[e.clientX,e.clientY];moved=0;if(Object.keys(P).length===2)pinch=pd()};
+mc.onpointermove=function(e){
+  if(!P[e.pointerId])return;
+  if(Object.keys(P).length===2){P[e.pointerId]=[e.clientX,e.clientY];var d=pd();if(pinch)M.z*=d/pinch;pinch=d;moved=99;return}
+  var dx=e.clientX-P[e.pointerId][0],dy=e.clientY-P[e.pointerId][1];moved+=Math.abs(dx)+Math.abs(dy);
+  M.vx-=dx*DPR/M.z;M.vy-=dy*DPR/M.z;P[e.pointerId]=[e.clientX,e.clientY];
+};
+mc.onpointerup=function(e){
+  var r=recs[mi];
+  if(r&&P[e.pointerId]&&moved<6&&Object.keys(P).length===1){
+    var b=mc.getBoundingClientRect();
+    r.mx=M.vx+((e.clientX-b.left)*DPR-mc.width/2)/M.z;r.my=M.vy+((e.clientY-b.top)*DPR-mc.height/2)/M.z;r.aligned=false;
+  }
+  delete P[e.pointerId];pinch=0;
+};
+mc.onwheel=function(e){e.preventDefault();M.z*=e.deltaY<0?1.2:1/1.2};
+function drawMod(){
+  var r=recs[mi];
+  if(r&&$('mod').classList.contains('on')){
+    var W=r.cv.width,H=r.cv.height,ox=mc.width/2-M.vx*M.z,oy=mc.height/2-M.vy*M.z;
+    mx.fillStyle='#000';mx.fillRect(0,0,mc.width,mc.height);
+    mx.imageSmoothingEnabled=false;mx.drawImage(r.cv,ox,oy,W*M.z,H*M.z);
+    if(M.z>=10){
+      mx.strokeStyle='rgba(255,255,255,.2)';mx.lineWidth=1;mx.beginPath();
+      var x0=Math.max(0,Math.floor(M.vx-mc.width/2/M.z)),x1=Math.min(W,Math.ceil(M.vx+mc.width/2/M.z)),y0=Math.max(0,Math.floor(M.vy-mc.height/2/M.z)),y1=Math.min(H,Math.ceil(M.vy+mc.height/2/M.z));
+      for(var x=x0;x<=x1;x++){var X=ox+x*M.z;mx.moveTo(X,oy+y0*M.z);mx.lineTo(X,oy+y1*M.z)}
+      for(var y=y0;y<=y1;y++){var Y=oy+y*M.z;mx.moveTo(ox+x0*M.z,Y);mx.lineTo(ox+x1*M.z,Y)}
+      mx.stroke();
+    }
+    mx.strokeStyle='#ffe14d';mx.lineWidth=1;mx.setLineDash([6,6]);mx.beginPath();
+    mx.moveTo(0,oy+H/2*M.z);mx.lineTo(mc.width,oy+H/2*M.z);mx.moveTo(ox+W/2*M.z,0);mx.lineTo(ox+W/2*M.z,mc.height);mx.stroke();mx.setLineDash([]);
+    var px=ox+r.mx*M.z,py=oy+r.my*M.z;
+    mx.strokeStyle='#ff4d4d';mx.lineWidth=2;mx.beginPath();mx.moveTo(px-18,py);mx.lineTo(px+18,py);mx.moveTo(px,py-18);mx.lineTo(px,py+18);mx.stroke();
+    $('mi').innerHTML='<b>Kayıt '+(mi+1)+'</b> · '+r.ang.toFixed(3)+'° · nokta x='+r.mx.toFixed(1)+' y='+r.my.toFixed(1)+' · zoom '+M.z.toFixed(1)+'× · sarı çizgi = görüntü merkezi';
+  }
+  requestAnimationFrame(drawMod);
+}
+drawMod();
+/* hesap */
+['h_a','h_p','h_m','h_k','h_d','h_dm','h_e'].forEach(function(id){
+  $(id).oninput=$(id).onchange=function(){if(id==='h_k'||id==='h_m')dirty=true;hesapla()};
+});
+function hesapla(){
+  var a=parseFloat($('h_a').value),p=parseFloat($('h_p').value),m=parseFloat($('h_m').value),k=parseFloat($('h_k').value),dir=parseFloat($('h_d').value);
+  if([a,p,m,k].some(isNaN)||k<=0){$('ho').textContent='Kamera açısı, piksel, görüntü boyutu ve piksel/derece değerlerini gir.';return null}
+  var ang=a+dir*(m/2-p)/k,off1=dir*(m/2-p)/k;
+  var s='Merkezden sapma: <b>'+off1.toFixed(3)+'°</b><br>Hedefin açısı: <span class="big2">'+ang.toFixed(3)+'°</span><br><span class="sm">1 piksel hata ≈ '+(1/k).toFixed(4)+'°</span>';
+  var d=parseFloat($('h_dm').value),e=parseFloat($('h_e').value);
+  var res={ang:ang,dev:off1};
+  if(!isNaN(d)&&d>0&&ang>0&&ang<89){
+    var H=d*Math.tan(ang*D2R)+(isNaN(e)?0:e),dh=d/Math.pow(Math.cos(ang*D2R),2)*D2R/k;
+    s+='<br>Yükseklik: <span class="big2">'+H.toFixed(1)+' m</span><br><span class="sm">1 piksel hata ≈ ±'+dh.toFixed(2)+' m</span>';res.h=H;res.dh=dh;
+  }
+  $('ho').innerHTML=s;return res;
+}
+$('hfb').onclick=function(){
+  var r=recs[$('hf').value];
+  if(!r){toast('Önce kayıt al');return}
+  var ax=$('ax').value;
+  $('h_a').value=r.ang.toFixed(3);
+  $('h_p').value=(ax==='y'?r.my:r.mx).toFixed(1);
+  $('h_m').value=ax==='y'?r.cv.height:r.cv.width;
+  hesapla();toast('Kayıt '+(parseInt($('hf').value)+1)+' dolduruldu');
+};
+/* PDF raporu (yazdırma ile) */
+function snap(r){
+  var s=Math.min(1000,r.cv.width),k=s/r.cv.width,c=document.createElement('canvas');c.width=s;c.height=Math.round(r.cv.height*k);
+  var x=c.getContext('2d');x.drawImage(r.cv,0,0,c.width,c.height);
+  x.strokeStyle='#ffd400';x.lineWidth=1;x.setLineDash([5,5]);x.beginPath();x.moveTo(0,c.height/2);x.lineTo(c.width,c.height/2);x.moveTo(c.width/2,0);x.lineTo(c.width/2,c.height);x.stroke();x.setLineDash([]);
+  x.strokeStyle='#ff2a2a';x.lineWidth=2;x.beginPath();var px=r.mx*k,py=r.my*k;x.moveTo(px-14,py);x.lineTo(px+14,py);x.moveTo(px,py-14);x.lineTo(px,py+14);x.stroke();
+  return c.toDataURL('image/jpeg',.85);
+}
+function crop(r){
+  var n=41,sc=8,c=document.createElement('canvas');c.width=n*sc;c.height=n*sc;var x=c.getContext('2d');x.imageSmoothingEnabled=false;
+  var l=Math.round(r.mx)-20,t=Math.round(r.my)-20;
+  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  x.drawImage(r.cv,l,t,n,n,0,0,c.width,c.height);
+  x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=1;x.beginPath();
+  for(var i=0;i<=n;i++){x.moveTo(i*sc,0);x.lineTo(i*sc,c.height);x.moveTo(0,i*sc);x.lineTo(c.width,i*sc)}
+  x.stroke();
+  x.strokeStyle='#ff2a2a';x.lineWidth=1.5;x.beginPath();var px=(r.mx-l)*sc,py=(r.my-t)*sc;
+  x.moveTo(0,py);x.lineTo(c.width,py);x.moveTo(px,0);x.lineTo(px,c.height);x.stroke();
+  return c.toDataURL('image/png');
+}
+function f2(n,d){return isNaN(n)?'-':n.toFixed(d)}
+$('pdf').onclick=function(){
+  if(!recs.length){toast('Önce en az bir kayıt al');return}
+  var h='<h1>Eğim ve Piksel Kalibrasyon Raporu</h1><div>'+new Date().toLocaleString('tr-TR')+'</div>';
+  h+='<h2>Kayıtlar</h2><table><tr><th>#</th><th>Açı (°)</th><th>±sd</th><th>Yan eğim (°)</th><th>Piksel x</th><th>Piksel y</th><th>Çözünürlük</th><th>Nokta</th></tr>';
+  recs.forEach(function(r,i){h+='<tr><td>'+(i+1)+'</td><td>'+r.ang.toFixed(3)+'</td><td>'+r.sd.toFixed(3)+'</td><td>'+r.roll.toFixed(2)+'</td><td>'+r.mx.toFixed(1)+'</td><td>'+r.my.toFixed(1)+'</td><td>'+r.cv.width+'×'+r.cv.height+'<br>'+(r.lens||'')+'</td><td>'+(r.aligned?'çizgide':'elle işaretli')+'</td></tr>'});
+  h+='</table>';
+  if(cal)h+='<h2>Kalibrasyon</h2><div>Piksel farkı: '+cal.dp.toFixed(1)+' px<br>Açı farkı: '+cal.da.toFixed(3)+'°<br><b>Derece başına piksel: '+cal.ppd.toFixed(2)+' px/°</b><br><b>Piksel başına derece: '+(1/cal.ppd).toFixed(5)+' °/px</b></div>';
+  var hs=hesapla();
+  if(hs)h+='<h2>Hesap</h2><div>Kamera açısı: '+$('h_a').value+'°, hedef piksel: '+$('h_p').value+', görüntü boyutu: '+$('h_m').value+' px, piksel/derece: '+$('h_k').value+'<br><b>Hedefin açısı: '+hs.ang.toFixed(3)+'°</b>'+(hs.h!==undefined?'<br><b>Yükseklik: '+hs.h.toFixed(1)+' m</b> (mesafe '+$('h_dm').value+' m, kamera yüksekliği '+$('h_e').value+' m, ±'+hs.dh.toFixed(2)+' m / piksel)':'')+'</div>';
+  h+='<h2>Kareler</h2>';
+  recs.forEach(function(r,i){h+='<div class="shot"><img src="'+snap(r)+'"><img class="c" src="'+crop(r)+'"><div>Kayıt '+(i+1)+'<br>'+r.ang.toFixed(3)+'°</div></div>'});
+  $('report').innerHTML=h;
+  setTimeout(function(){window.print()},300);
+};
+</script></body></html>
