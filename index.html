@@ -68,7 +68,7 @@ nav button span{display:block;font-size:20px}
 
 <section class="view on" id="v0">
   <div class="card">
-    <div class="row" style="margin-top:0"><div><label>Çözünürlük (kayıtla aynı)</label><select id="rs"><option value="4k">4K</option><option value="1080">Full HD</option><option value="720">HD</option></select></div>
+    <div class="row" style="margin-top:0"><div><label>Çözünürlük (kayıtla aynı)</label><select id="rs"><option value="4k">4K 16:9</option><option value="43">12MP 4:3</option><option value="1440">QHD 16:9</option><option value="1080">Full HD</option><option value="720">HD</option></select></div>
     <button class="p" id="go" style="align-self:flex-end">Kamerayı başlat</button></div>
     <div class="row"><div><label>Kamera (lens seçimi)</label><select id="cm"><option value="">Otomatik (arka)</option></select></div></div>
     <div id="lzw" style="display:none;margin-top:10px"><div class="sm" id="lzl">Lens zoom (donanım)</div><div class="chips" id="lz"></div></div>
@@ -202,7 +202,7 @@ function startCam(){
   sensors();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').textContent='Kamera kullanılamıyor (HTTPS gerekli).';return}
   if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
-  var q=$('rs').value,w=q==='4k'?3840:q==='1080'?1920:1280,h=q==='4k'?2160:q==='1080'?1080:720;
+  var R={'4k':[3840,2160],'43':[4000,3000],'1440':[2560,1440],'1080':[1920,1080],'720':[1280,720]}[$('rs').value],w=R[0],h=R[1];
   var list=[];
   if(camId)list.push({deviceId:{exact:camId},width:{ideal:w},height:{ideal:h}});
   list.push({facingMode:'environment',width:{ideal:w},height:{ideal:h}},{facingMode:'environment'},true);
@@ -213,6 +213,7 @@ function startCam(){
   }).catch(function(err){$('st').textContent='Kamera hatası: '+err.name+'. Kilit simgesi > İzinler > Kamera: İzin ver.'});
 }
 $('go').onclick=startCam;
+$('rs').onchange=function(){if(stream){startCam();toast('Çözünürlük değişti. Kalibrasyonu yeniden yap.')}};
 v.onloadedmetadata=function(){
   $('cam').style.setProperty('--ar',v.videoWidth/v.videoHeight);
   $('cam').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
@@ -340,8 +341,9 @@ function calibrate(){
   if(a.lens!==b.lens||a.cv.width!==b.cv.width||a.cv.height!==b.cv.height){$('co').textContent='A ve B farklı kamera, lens zoom veya çözünürlükle çekilmiş. Aynı ayarla yeniden kaydet.';return}
   var dp=Math.abs((ax==='y'?a.my:a.mx)-(ax==='y'?b.my:b.mx)),da=Math.abs(a.ang-b.ang);
   if(da<0.3){$('co').textContent='Açı farkı çok küçük ('+da.toFixed(3)+'°). Telefonu daha çok eğ.';return}
-  var k=dp/da;cal={ppd:k,dp:dp,da:da,ax:ax,dim:ax==='y'?a.cv.height:a.cv.width,a:a,b:b};
-  $('co').innerHTML='Piksel farkı: <b>'+dp.toFixed(1)+' px</b><br>Açı farkı: <b>'+da.toFixed(3)+'°</b><br>Derece başına piksel: <b>'+k.toFixed(2)+' px/°</b><br>Piksel başına derece: <b>'+(1/k).toFixed(5)+' °/px</b>';
+  var k=dp/da,f=k*180/Math.PI,hf=2*Math.atan(a.cv.width/2/f)*R2D,vf=2*Math.atan(a.cv.height/2/f)*R2D;
+  cal={ppd:k,dp:dp,da:da,ax:ax,dim:ax==='y'?a.cv.height:a.cv.width,a:a,b:b,hf:hf,vf:vf};
+  $('co').innerHTML='Piksel farkı: <b>'+dp.toFixed(1)+' px</b><br>Açı farkı: <b>'+da.toFixed(3)+'°</b><br>Derece başına piksel: <b>'+k.toFixed(2)+' px/°</b><br>Piksel başına derece: <b>'+(1/k).toFixed(5)+' °/px</b><br>Tahmini görüş açısı: <b>'+hf.toFixed(0)+'° × '+vf.toFixed(0)+'°</b> <span class="sm">(yatay × dikey, '+a.cv.width+'×'+a.cv.height+')</span>';
   if(!dirty){$('h_k').value=k.toFixed(3);$('h_m').value=cal.dim}
   hesapla();
 }
@@ -448,7 +450,7 @@ $('pdf').onclick=function(){
   h+='<h2>Kayıtlar</h2><table><tr><th>#</th><th>Açı (°)</th><th>±sd</th><th>Yan eğim (°)</th><th>Piksel x</th><th>Piksel y</th><th>Çözünürlük</th><th>Nokta</th></tr>';
   recs.forEach(function(r,i){h+='<tr><td>'+(i+1)+'</td><td>'+r.ang.toFixed(3)+'</td><td>'+r.sd.toFixed(3)+'</td><td>'+r.roll.toFixed(2)+'</td><td>'+r.mx.toFixed(1)+'</td><td>'+r.my.toFixed(1)+'</td><td>'+r.cv.width+'×'+r.cv.height+'<br>'+(r.lens||'')+'</td><td>'+(r.aligned?'çizgide':'elle işaretli')+'</td></tr>'});
   h+='</table>';
-  if(cal)h+='<h2>Kalibrasyon</h2><div>Piksel farkı: '+cal.dp.toFixed(1)+' px<br>Açı farkı: '+cal.da.toFixed(3)+'°<br><b>Derece başına piksel: '+cal.ppd.toFixed(2)+' px/°</b><br><b>Piksel başına derece: '+(1/cal.ppd).toFixed(5)+' °/px</b></div>';
+  if(cal)h+='<h2>Kalibrasyon</h2><div>Piksel farkı: '+cal.dp.toFixed(1)+' px<br>Açı farkı: '+cal.da.toFixed(3)+'°<br><b>Derece başına piksel: '+cal.ppd.toFixed(2)+' px/°</b><br><b>Piksel başına derece: '+(1/cal.ppd).toFixed(5)+' °/px</b><br>Tahmini görüş açısı: '+cal.hf.toFixed(0)+'° × '+cal.vf.toFixed(0)+'° ('+cal.a.cv.width+'×'+cal.a.cv.height+')</div>';
   var hs=hesapla();
   if(hs)h+='<h2>Hesap</h2><div>Kamera açısı: '+$('h_a').value+'°, hedef piksel: '+$('h_p').value+', görüntü boyutu: '+$('h_m').value+' px, piksel/derece: '+$('h_k').value+'<br><b>Hedefin açısı: '+hs.ang.toFixed(3)+'°</b>'+(hs.h!==undefined?'<br><b>Yükseklik: '+hs.h.toFixed(1)+' m</b> (mesafe '+$('h_dm').value+' m, kamera yüksekliği '+$('h_e').value+' m, ±'+hs.dh.toFixed(2)+' m / piksel)':'')+'</div>';
   h+='<h2>Kareler</h2>';
